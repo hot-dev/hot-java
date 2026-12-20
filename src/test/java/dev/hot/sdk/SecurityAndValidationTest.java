@@ -164,6 +164,22 @@ class SecurityAndValidationTest {
     HotApiException html = HotApiException.parse(502, huge, null);
     assertTrue(html.getMessage().length() <= 4100, "length=" + html.getMessage().length());
     assertTrue(html.getMessage().endsWith("..."));
+    assertNull(parsed.eventId());
+    assertNull(html.eventId());
+
+    HotApiException uncertain =
+        HotApiException.parse(
+            500,
+            "{\"error\":{\"code\":\"internal_error\",\"message\":\"Event delivery could not be confirmed.\",\"request_id\":\"req_456\",\"event_id\":\"019d0000-0000-7000-8000-000000000001\"}}",
+            null);
+    assertEquals("019d0000-0000-7000-8000-000000000001", uncertain.eventId());
+
+    HotApiException blankEventId =
+        HotApiException.parse(
+            500,
+            "{\"error\":{\"code\":\"internal_error\",\"message\":\"boom\",\"event_id\":\"\"}}",
+            null);
+    assertNull(blankEventId.eventId());
   }
 
   @Test

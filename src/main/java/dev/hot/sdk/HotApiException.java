@@ -24,6 +24,7 @@ public class HotApiException extends RuntimeException {
   private final String code;
   private final String requestId;
   private final Integer retryAfter;
+  private final String eventId;
   private final Map<String, Object> errorBody;
 
   public HotApiException(
@@ -33,11 +34,30 @@ public class HotApiException extends RuntimeException {
       String requestId,
       Integer retryAfter,
       Map<String, Object> errorBody) {
+    this(
+        statusCode,
+        message,
+        code,
+        requestId,
+        retryAfter,
+        errorBody,
+        nonEmptyString(errorBody == null ? null : errorBody.get("event_id")));
+  }
+
+  public HotApiException(
+      int statusCode,
+      String message,
+      String code,
+      String requestId,
+      Integer retryAfter,
+      Map<String, Object> errorBody,
+      String eventId) {
     super(message);
     this.statusCode = statusCode;
     this.code = code;
     this.requestId = requestId;
     this.retryAfter = retryAfter;
+    this.eventId = eventId == null || eventId.isEmpty() ? null : eventId;
     this.errorBody =
         errorBody == null
             ? null
@@ -75,6 +95,14 @@ public class HotApiException extends RuntimeException {
    */
   public Integer retryAfter() {
     return retryAfter;
+  }
+
+  /**
+   * Generated event ID returned on uncertain publish failures so callers can retry
+   * {@code POST /v1/events} idempotently, or null.
+   */
+  public String eventId() {
+    return eventId;
   }
 
   /** The raw "error" object from the response body, or null. */
@@ -133,6 +161,11 @@ public class HotApiException extends RuntimeException {
 
   private static String stringified(Object value) {
     return value == null ? null : String.valueOf(value);
+  }
+
+  private static String nonEmptyString(Object value) {
+    String text = stringified(value);
+    return text == null || text.isEmpty() ? null : text;
   }
 
   private static Integer retryAfter(Object value, HttpHeaders headers) {
