@@ -50,7 +50,7 @@ dependencies {
     // 2026-10-30). Tests also run against the Jackson version the SDK ships. Handlebars stays at
     // WireMock's 4.3.1: 4.5 (which fixes GHSA-r4gv-qr8j-p3pg) removed helpers WireMock 3.13 loads,
     // and these tests use no response templating.
-    testImplementation(enforcedPlatform("com.fasterxml.jackson:jackson-bom:2.23.0"))
+    testImplementation(enforcedPlatform("com.fasterxml.jackson:jackson-bom:2.23.1"))
     testImplementation(platform("org.eclipse.jetty:jetty-bom:12.1.15"))
     testImplementation(platform("org.eclipse.jetty.ee10:jetty-ee10-bom:12.1.15"))
     constraints {
