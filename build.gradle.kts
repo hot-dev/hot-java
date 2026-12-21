@@ -44,20 +44,20 @@ dependencies {
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-    testImplementation("org.wiremock:wiremock-jetty12:3.13.2")
+    testImplementation("org.wiremock:wiremock-jetty12:3.13.3")
 
     // Test-only floors for WireMock's transitive dependencies with published advisories (OSV,
     // 2026-10-30). Tests also run against the Jackson version the SDK ships. Handlebars stays at
     // WireMock's 4.3.1: 4.5 (which fixes GHSA-r4gv-qr8j-p3pg) removed helpers WireMock 3.13 loads,
     // and these tests use no response templating.
     testImplementation(enforcedPlatform("com.fasterxml.jackson:jackson-bom:2.23.1"))
-    testImplementation(platform("org.eclipse.jetty:jetty-bom:12.1.15"))
-    testImplementation(platform("org.eclipse.jetty.ee10:jetty-ee10-bom:12.1.15"))
+    testImplementation(platform("org.eclipse.jetty:jetty-bom:12.1.16"))
+    testImplementation(platform("org.eclipse.jetty.ee10:jetty-ee10-bom:12.1.16"))
     constraints {
         testImplementation("com.google.guava:guava:33.8.0-jre")
-        testImplementation("org.apache.httpcomponents.client5:httpclient5:5.6.5")
-        testImplementation("org.apache.httpcomponents.core5:httpcore5:5.5")
-        testImplementation("org.apache.httpcomponents.core5:httpcore5-h2:5.5")
+        testImplementation("org.apache.httpcomponents.client5:httpclient5:5.7")
+        testImplementation("org.apache.httpcomponents.core5:httpcore5:5.5.1")
+        testImplementation("org.apache.httpcomponents.core5:httpcore5-h2:5.5.1")
     }
 }
 
