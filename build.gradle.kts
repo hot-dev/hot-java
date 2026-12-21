@@ -39,7 +39,7 @@ tasks.withType<Javadoc>().configureEach {
 dependencies {
     // Direct runtime dependency (no exported jackson-bom platform forcing downstream apps'
     // other Jackson modules).
-    implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.23.1")
 
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
