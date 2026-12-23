@@ -4,6 +4,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.absent;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.exactly;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.patch;
@@ -167,13 +168,21 @@ class ClientTest {
             .willReturn(
                 aResponse().withStatus(503).withHeader("Retry-After", "30").withBody("slow down")));
 
+    // Too short for a retry: one 30 s later would reuse a connection that the
+    // server's own 30 s idle timeout is closing.
+    HotClient client =
+        HotClient.builder("test-token")
+            .baseUrl(server.baseUrl())
+            .timeout(Duration.ofSeconds(5))
+            .build();
     HotApiException error =
-        assertThrows(HotApiException.class, () -> client().events().list());
+        assertThrows(HotApiException.class, () -> client.events().list());
 
     assertEquals(503, error.statusCode());
     assertEquals(30, error.retryAfter());
     assertEquals("slow down", error.getMessage());
     assertNull(error.code());
+    server.verify(exactly(1), getRequestedFor(urlPathEqualTo("/v1/events")));
   }
 
   @Test
