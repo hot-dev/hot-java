@@ -17,7 +17,8 @@ import java.util.function.Function;
  * subscribeWithEvent's reconnect loop: resubscribes to the same stream_id across the API's
  * 5-minute SSE rollover until the published event's final run event arrives, deduping replayed
  * run:start and terminal events by run_id. Reconnects follow {@link Backoff}: permanent errors
- * stop at once, and only consecutive unproductive connections count against maxAttempts.
+ * stop at once, and only consecutive unproductive connections count against maxAttempts. The
+ * publishing request is sent again only with retryPublish, whose event_id makes that safe.
  * Failures of a retried attempt are yielded but do not end the iterator; the retry run (linked by
  * origin_run_id or retry_run_id) does. A failure that announces a retry ends it only when no retry
  * run appears within the grace (see {@link RunCorrelation}). Not part of the public API.
@@ -150,7 +151,8 @@ public final class ReconnectingEvents implements StreamEvents {
           if (correlation.graceOver()) {
             continue;
           }
-          if (Backoff.isPermanent(error) || streamId == null) {
+          if (Backoff.isPermanent(error)
+              || (streamId == null && !options.retryPublishEnabled())) {
             close();
             throw error;
           }
@@ -271,13 +273,16 @@ public final class ReconnectingEvents implements StreamEvents {
       return;
     }
     if (streamId == null) {
-      done = true;
-      if (error != null) {
+      if (error == null) {
+        error = new HotStreamException("stream ended before event:published was received");
+      }
+      if (!options.retryPublishEnabled()) {
+        done = true;
         throw error;
       }
-      throw new HotStreamException("stream ended before event:published was received");
     }
-    boolean productive = delivered || rolledOver;
+    // Before event:published, nothing counts as progress.
+    boolean productive = streamId != null && (delivered || rolledOver);
     delivered = false;
     if (productive) {
       failures = 0;

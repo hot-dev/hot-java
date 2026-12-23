@@ -10,7 +10,9 @@ public final class BuildUpload {
 
   /**
    * @param content the build archive content (non-null)
-   * @param hash the build content hash (non-null, non-empty)
+   * @param hash the file's SHA-256 in hex, with or without a {@code sha256:} prefix, or the hash
+   *     recorded in the bundle's manifest (non-null, non-empty). Any other value fails with 400
+   *     {@code build_hash_mismatch}; Hot 3.0.27 and older do not check it.
    */
   public BuildUpload(byte[] content, String hash) {
     if (content == null) {

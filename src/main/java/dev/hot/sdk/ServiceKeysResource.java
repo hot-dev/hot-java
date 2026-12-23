@@ -34,7 +34,11 @@ public final class ServiceKeysResource {
         transport.requestJson("GET", "/service-keys/" + Transport.enc(serviceKeyId), null, null));
   }
 
-  /** Patches a service key. */
+  /**
+   * Replaces a service key's {@code metadata}, the only field that can change. Leave {@code
+   * metadata} out to keep it, or send {@code null} to clear it. Hot 3.0.27 and older clear it in
+   * both cases.
+   */
   public Map<String, Object> update(String serviceKeyId, Map<String, Object> body) {
     return Json.dataObject(
         transport.requestJson(

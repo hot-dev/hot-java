@@ -5,6 +5,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.exactly;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -15,12 +16,16 @@ import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.client.ScenarioMappingBuilder;
+import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -277,6 +282,91 @@ class ReconnectPolicyTest {
 
     assertEquals("run:stop", types.get(types.size() - 1));
     assertEquals(7, requests("/v1/streams/s1/subscribe"));
+  }
+
+  private static final String PUBLISH_PATH = "/v1/streams/subscribe-with-event";
+  private static final Map<String, Object> PUBLISH =
+      Map.of(
+          "event_type", "x",
+          "event_data", Map.of("n", 1),
+          "event_id", "0f8fad5b-d9cb-469f-a165-70867728950e");
+
+  private static Function<String, MappingBuilder> postPath() {
+    return path -> post(urlPathEqualTo(path));
+  }
+
+  private static ResponseDefinitionBuilder lostConnection() {
+    return aResponse().withFault(Fault.EMPTY_RESPONSE);
+  }
+
+  /** Subscribes with PUBLISH and returns the event types. */
+  private List<String> publish(SubscribeWithEventOptions options) {
+    List<String> types = new ArrayList<>();
+    try (StreamEvents events = client().streams().subscribeWithEvent(PUBLISH, options)) {
+      events.forEachRemaining(event -> types.add(StreamEvents.typeOf(event)));
+    }
+    return types;
+  }
+
+  private Set<String> publishedBodies(int count) {
+    var requests = server.findAll(postRequestedFor(urlPathEqualTo(PUBLISH_PATH)));
+    assertEquals(count, requests.size());
+    return requests.stream().map(LoggedRequest::getBodyAsString).collect(Collectors.toSet());
+  }
+
+  @Test
+  void retryPublishResendsTheSameEventUntilItIsConfirmed() {
+    sequence(
+        postPath(),
+        PUBLISH_PATH,
+        lostConnection(),
+        status(500),
+        ClientTest.sse(),
+        ClientTest.sse(PUBLISHED, STOP));
+
+    assertEquals(
+        List.of("event:published", "run:stop"),
+        publish(new SubscribeWithEventOptions().retryPublish(true)));
+    Set<String> bodies = publishedBodies(4);
+    assertEquals(1, bodies.size());
+    assertTrue(bodies.iterator().next().contains((String) PUBLISH.get("event_id")));
+  }
+
+  @Test
+  void retryPublishStopsOnAConflictAndAtMaxAttempts() {
+    sequence(postPath(), PUBLISH_PATH, status(409));
+    HotApiException conflict =
+        assertThrows(
+            HotApiException.class,
+            () -> publish(new SubscribeWithEventOptions().retryPublish(true)));
+    assertEquals(409, conflict.statusCode());
+    publishedBodies(1);
+
+    server.resetAll();
+    sequence(postPath(), PUBLISH_PATH, lostConnection());
+    assertThrows(
+        HotTransportException.class,
+        () -> publish(new SubscribeWithEventOptions().retryPublish(true).maxAttempts(1)));
+    publishedBodies(2);
+  }
+
+  @Test
+  void publishingIsNotResentByDefault() {
+    for (ResponseDefinitionBuilder failure : List.of(lostConnection(), status(500))) {
+      server.resetAll();
+      sequence(postPath(), PUBLISH_PATH, failure, ClientTest.sse(PUBLISHED, STOP));
+      assertThrows(RuntimeException.class, () -> publish(new SubscribeWithEventOptions()));
+      publishedBodies(1);
+    }
+  }
+
+  @Test
+  void retryPublishNeedsAnEventId() {
+    SubscribeWithEventOptions options = new SubscribeWithEventOptions().retryPublish(true);
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> client().streams().subscribeWithEvent(Map.of("event_type", "x"), options));
+    publishedBodies(0);
   }
 
   @Test
