@@ -138,6 +138,10 @@ idempotent `event_id` publishes), and on `GET`, `PUT`, `DELETE`, `HEAD` and
 `OPTIONS` requests for 502, 503 and 504; other errors (including `409
 event_id_conflict`) are thrown as-is. Raw requests are never retried.
 
+Hot servers newer than 3.0.27 reject input that older ones ignored: an unknown
+field when creating or changing a session, service key or API key is a 422, and
+an unknown `status`, `type` or `time_range` in `runs().list` is a 400.
+
 Durable waiters (`runs().waitFor`, `tasks().waitFor`, `waitForRunResult`,
 `callHot`) and `subscribeWithEvent` reconnect across transport errors, 408, 429
 and 5xx, with jittered exponential backoff (0.5 s doubling to 10 s) that honours
@@ -186,11 +190,11 @@ health check):
 - `client.files()` — upload, download, list, and delete files (including multipart uploads)
 - `client.blobs()` — download large payloads spilled to blob storage by `blob_ref_id` (environment API keys only)
 - `client.projects()` — create, list, update, activate, deactivate, and delete projects
-- `client.builds()` — upload, download, deploy, and look up live/deployed builds
+- `client.builds()` — upload (the hash is the file's SHA-256 or the bundle's manifest hash), download, deploy, and look up live/deployed builds
 - `client.context()` — manage encrypted project context variables
 - `client.domains()` — register, verify, list, and delete custom domains
 - `client.sessions()` — create and revoke scoped sessions
-- `client.serviceKeys()` — create and revoke scoped service keys
+- `client.serviceKeys()` — create and revoke scoped service keys; an update changes `metadata` only (null clears it)
 - `client.org()` — view usage and limits
 - `client.env()` — read environment info, subscribe to environment events, and purge call traces
 - `client.orgs()` — org API: sub-organizations, environments, and org and environment API keys (org API keys only)
@@ -209,7 +213,7 @@ publishing idempotent across retries:
 
 ```java
 Map<String, Object> published = client.events().publish(Map.of(
-    "event_id", "evt_order_12345",
+    "event_id", "0f8fad5b-d9cb-469f-a165-70867728950e", // a UUID, new for each event
     "event_type", "order:placed",
     "event_data", Map.of("order_id", "12345")));
 ```
@@ -218,6 +222,29 @@ If an earlier publish with the same `event_id` is still being processed, the API
 returns `503 event_publish_in_progress`, which the SDK retries automatically
 (honoring `Retry-After` / `retry_after`). Reusing an `event_id` with a different
 payload returns `409 event_id_conflict` as a `HotApiException`.
+
+`subscribeWithEvent` sends its publishing request once: if the connection is
+lost before the server confirms the event, the event may already be published.
+To resend it after a lost connection, 408, 429 or 5xx, give the event an
+`event_id` and set `retryPublish`:
+
+```java
+try (StreamEvents events = client.streams().subscribeWithEvent(
+    Map.of(
+        "event_id", "0f8fad5b-d9cb-469f-a165-70867728950e",
+        "event_type", "order:placed",
+        "event_data", Map.of("order_id", "12345")),
+    new SubscribeWithEventOptions().retryPublish(true))) {
+  events.forEachRemaining(event -> System.out.println(StreamEvents.typeOf(event)));
+}
+```
+
+The server returns the first request's event and stream and publishes nothing
+new. A different event with the same ID fails with 409 `event_id_conflict`.
+
+**Do not set `retryPublish` against Hot 3.0.27 or older.** Those servers ignore
+`event_id` on this request, so a resend can publish the event twice. On 3.0.27,
+`events().publish` does honor it.
 
 `client.env().subscribe()` requires API key credentials and a live API pub/sub
 backend; local API servers without pub/sub return a 503.

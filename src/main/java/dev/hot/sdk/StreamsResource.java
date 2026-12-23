@@ -84,12 +84,21 @@ public final class StreamsResource {
    * shows a scheduled retry) are yielded but do not end the iterator: the retry run, linked by
    * origin_run_id, does. A failure that announced a retry ends the iterator only when no retry
    * run appears within 5 seconds. Replayed run:start and terminal events are deduped by run_id;
-   * stream:data chunks are not replayed and may be lost across the reconnect window.
+   * stream:data chunks are not replayed and may be lost across the reconnect window. The publishing
+   * request itself is sent once, unless {@link SubscribeWithEventOptions#retryPublish} is set.
    */
   public StreamEvents subscribeWithEvent(
       Map<String, Object> body, SubscribeWithEventOptions options) {
     SubscribeWithEventOptions effective =
         options != null ? options : new SubscribeWithEventOptions();
+    if (effective.retryPublishEnabled()) {
+      Object eventId = body.get("event_id");
+      if (eventId == null || "".equals(eventId)) {
+        throw new IllegalArgumentException(
+            "retryPublish needs an event_id in the subscribeWithEvent body");
+      }
+      Json.write(body); // throws now: a body that cannot be encoded is not worth retrying
+    }
     if (!effective.reconnectEnabled()) {
       return transport.stream(
           "POST", "/streams/subscribe-with-event", body, projectQuery(effective.project()));

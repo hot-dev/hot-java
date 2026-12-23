@@ -202,7 +202,7 @@ class ResourcesTest {
             .willReturn(aResponse().withBody(envelope("{\"service_key_id\":\"sk1\"}"))));
     server.stubFor(
         patch(urlPathEqualTo("/v1/service-keys/sk1"))
-            .willReturn(aResponse().withBody(envelope("{\"description\":\"updated\"}"))));
+            .willReturn(aResponse().withBody(envelope("{\"metadata\":\"updated\"}"))));
     server.stubFor(
         delete(urlPathEqualTo("/v1/service-keys/sk1")).willReturn(aResponse().withStatus(204)));
     server.stubFor(
@@ -225,7 +225,7 @@ class ResourcesTest {
     assertEquals(List.of(Map.of("service_key_id", "sk1")), c.serviceKeys().list().get("data"));
     assertEquals("sk1", c.serviceKeys().get("sk1").get("service_key_id"));
     assertEquals(
-        "updated", c.serviceKeys().update("sk1", Map.of("description", "updated")).get("description"));
+        "updated", c.serviceKeys().update("sk1", Map.of("metadata", "updated")).get("metadata"));
     c.serviceKeys().revoke("sk1");
     assertEquals(2, c.serviceKeys().revokeAll().get("revoked"));
   }

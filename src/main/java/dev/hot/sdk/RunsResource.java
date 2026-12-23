@@ -24,7 +24,10 @@ public final class RunsResource {
     return transport.requestJson("GET", "/runs", null, query);
   }
 
-  /** Returns aggregate run statistics. */
+  /**
+   * Returns run counts: {@code total_runs} and one per status. Hot 3.0.27 and older leave out
+   * {@code pending_retry}.
+   */
   public Map<String, Object> stats() {
     return Json.dataObject(transport.requestJson("GET", "/runs/stats", null, null));
   }
