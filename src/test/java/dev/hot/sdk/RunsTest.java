@@ -1,6 +1,10 @@
 package dev.hot.sdk;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -70,5 +74,40 @@ class RunsTest {
         assertThrows(HotRunException.class, () -> client().runs().waitFor("r1"));
     assertEquals("boom", error.getMessage());
     assertEquals("failed", error.run().get("status"));
+  }
+
+  @Test
+  void cancelReturnsTheRunAndThrowsWhenItHasEnded() throws Exception {
+    server.stubFor(
+        post(urlPathEqualTo("/v1/runs/r1/cancel"))
+            .willReturn(
+                aResponse()
+                    .withStatus(202)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody("{\"data\":{\"run_id\":\"r1\",\"status\":\"running\"},\"meta\":{}}")));
+    server.stubFor(
+        post(urlPathEqualTo("/v1/runs/ended/cancel"))
+            .willReturn(
+                aResponse()
+                    .withStatus(409)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(
+                        "{\"error\":{\"code\":\"run_not_active\",\"message\":\"The run has already ended\"}}")));
+
+    assertEquals("running", client().runs().cancel("r1").get("status"));
+    client().runs().cancel("r1", Map.of("reason", "Started by mistake"));
+    AsyncHotClient async = AsyncHotClient.wrap(client());
+    assertEquals("r1", async.runs().cancel("r1").get().get("run_id"));
+    async.runs().cancel("r1", Map.of("reason", "Started by mistake")).get();
+    HotApiException refused =
+        assertThrows(HotApiException.class, () -> client().runs().cancel("ended"));
+
+    assertEquals(409, refused.statusCode());
+    assertEquals("run_not_active", refused.code());
+    server.verify(4, postRequestedFor(urlPathEqualTo("/v1/runs/r1/cancel")));
+    server.verify(
+        2,
+        postRequestedFor(urlPathEqualTo("/v1/runs/r1/cancel"))
+            .withRequestBody(equalToJson("{\"reason\":\"Started by mistake\"}")));
   }
 }

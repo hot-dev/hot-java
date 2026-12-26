@@ -210,4 +210,36 @@ class IntegrationTest {
   private static Map<String, Object> castMap(Object value) {
     return (Map<String, Object>) value;
   }
+
+  @Test
+  void cancelRun() {
+    HotClient client = client();
+    String runId = null;
+    try (StreamEvents events =
+        client
+            .streams()
+            .subscribeWithEvent(Map.of("event_type", "sdk:slow", "event_data", Map.of()))) {
+      while (runId == null && events.hasNext()) {
+        Map<String, Object> event = events.next();
+        if ("run:start".equals(StreamEvents.typeOf(event))) {
+          runId = (String) StreamEvents.runOf(event).get("run_id");
+        }
+      }
+    }
+    assertNotNull(runId, "no run:start observed");
+
+    String cancelled = runId;
+    client.runs().cancel(cancelled, Map.of("reason", "sdk fixture cancel"));
+    HotRunException ended =
+        assertThrows(HotRunException.class, () -> client.runs().waitFor(cancelled));
+    assertEquals("cancelled", ended.run().get("status"));
+    assertTrue(
+        String.valueOf(ended.run().get("result")).contains("sdk fixture cancel"),
+        "run = " + ended.run());
+
+    HotApiException refused =
+        assertThrows(HotApiException.class, () -> client.runs().cancel(cancelled));
+    assertEquals(409, refused.statusCode());
+    assertEquals("run_not_active", refused.code());
+  }
 }
