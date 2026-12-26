@@ -79,6 +79,7 @@ class OpenApiCoverageTest {
     coverage.put("GET /v1/runs/stats", "runs.stats");
     coverage.put("GET /v1/runs/{run_id}", "runs.get");
     coverage.put("GET /v1/runs/{run_id}/subscribe", "runs.subscribe");
+    coverage.put("POST /v1/runs/{run_id}/cancel", "runs.cancel");
     coverage.put("GET /v1/tasks/{task_id}", "tasks.get");
     coverage.put("GET /v1/tasks/{task_id}/subscribe", "tasks.subscribe");
     coverage.put("POST /v1/events", "events.publish");

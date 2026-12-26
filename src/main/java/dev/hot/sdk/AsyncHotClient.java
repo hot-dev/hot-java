@@ -316,6 +316,14 @@ public final class AsyncHotClient {
       return supply(() -> client.runs().purgeCalls(runId));
     }
 
+    public CompletableFuture<Map<String, Object>> cancel(String runId) {
+      return supply(() -> client.runs().cancel(runId));
+    }
+
+    public CompletableFuture<Map<String, Object>> cancel(String runId, Map<String, Object> body) {
+      return supply(() -> client.runs().cancel(runId, body));
+    }
+
     public CompletableFuture<Map<String, Object>> list(Map<String, String> query) {
       return supply(() -> client.runs().list(query));
     }

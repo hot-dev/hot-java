@@ -38,6 +38,26 @@ public final class RunsResource {
         transport.requestJson("GET", "/runs/" + Transport.enc(runId), null, null));
   }
 
+  /** Asks for a run to stop without giving a reason. See {@link #cancel(String, Map)}. */
+  public Map<String, Object> cancel(String runId) {
+    return cancel(runId, null);
+  }
+
+  /**
+   * Asks for a run to stop and returns the run as it is now; {@code {"reason": "..."}} (at most 500
+   * characters) becomes part of the run's result.
+   *
+   * <p>A running one stops shortly after, so the returned {@code status} is usually still {@code
+   * running}; {@link #waitFor(String)} throws {@link HotRunException} once it is {@code cancelled}.
+   * One that waits for its next retry is cancelled at once. A run that has already ended throws
+   * {@link HotApiException} with status 409 and code {@code run_not_active}. Needs Hot 3.0.30 or
+   * newer.
+   */
+  public Map<String, Object> cancel(String runId, Map<String, Object> body) {
+    return Json.dataObject(
+        transport.requestJson("POST", "/runs/" + Transport.enc(runId) + "/cancel", body, null));
+  }
+
   /** Deletes a run's call traces. Returns {@code {calls_deleted, blob_refs_released, complete}}. */
   public Map<String, Object> purgeCalls(String runId) {
     return Json.dataObject(

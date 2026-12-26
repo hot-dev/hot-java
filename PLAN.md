@@ -63,7 +63,7 @@ dev/hot/sdk/
   retries, path validation, SSE framing, reconnect/rollover policy, retry
   correlation, org API scope enforcement, async cancellation, and all resources.
 - **OpenAPI coverage**: `OpenApiCoverageTest` checks every operation in
-  `src/test/resources/openapi-operations.json` (85/85 operations mapped to live
+  `src/test/resources/openapi-operations.json` (86/86 operations mapped to live
   SDK methods, including `GET /status`).
 - **Live integration tests**: `integration/run.sh` against `hot dev`
   (`IntegrationTest`) and `integration/suborg_fixture.py` against a pinned Hot
