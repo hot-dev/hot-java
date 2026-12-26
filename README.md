@@ -185,7 +185,7 @@ health check):
 - `client.status()` — call the public `GET /status` health endpoint (sends no `Authorization` header; returns the unwrapped JSON map)
 - `client.events()` — publish (including client-supplied `event_id` for idempotent publishing), list, get, inspect event runs, and call Hot functions with `callHot(fn, args, options)`
 - `client.streams()` — subscribe to run and task updates, wait for run results, and publish events atomically (reconnects automatically across the 5-minute SSE timeout; use `.reconnect(false)` to opt out)
-- `client.runs()` — list (supporting `limit`, `offset`, `status`, `type`, `time_range`, `project_id`, `stream_id`, and `function` query filters), inspect, subscribe to, and wait for durable runs
+- `client.runs()` — list (supporting `limit`, `offset`, `status`, `type`, `time_range`, `project_id`, `stream_id`, and `function` query filters), inspect, cancel (`cancel(runId, Map.of("reason", ...))`, Hot 3.0.30+), subscribe to, and wait for durable runs
 - `client.tasks()` — get, subscribe to, and wait for durable background tasks
 - `client.files()` — upload, download, list, and delete files (including multipart uploads)
 - `client.blobs()` — download large payloads spilled to blob storage by `blob_ref_id` (environment API keys only)
